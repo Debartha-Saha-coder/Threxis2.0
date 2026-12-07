@@ -9,6 +9,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker
 
 from app.main import app
+from app.api.limiter import limiter
 from app.database.connection import Base, get_db
 from app.models import *  # noqa: F401,F403 — ensures all tables are registered
 from app.schemas.ai import MessyInputExtraction, VerifiedActionPlan
@@ -197,6 +198,47 @@ class TestAIIntake:
         assert data["scan_results"] is None
         assert data["action_plan"]["verdict_headline"] == "Do not reply"
         assert generate_plan.await_args.args[1] is None
+
+    def test_public_intake_is_rate_limited(self):
+        extraction = MessyInputExtraction(
+            extracted_urls=[],
+            impersonated_brand=None,
+            social_engineering_flags=[],
+            summary="No suspicious content detected.",
+            suspicion_level="low",
+        )
+        action_plan = VerifiedActionPlan(
+            verdict_headline="No clear threat detected",
+            plain_english_explanation="No suspicious indicators were found.",
+            immediate_actions=["Do not share sensitive information."],
+            what_to_do_if_clicked=["Monitor your accounts for unusual activity."],
+            confidence_note="This is an automated assessment.",
+        )
+        limiter.reset()
+        try:
+            with (
+                patch(
+                    "app.api.routes.ai.gemini_service.analyze_messy_input",
+                    new_callable=AsyncMock,
+                    return_value=extraction,
+                ),
+                patch(
+                    "app.api.routes.ai.gemini_service.generate_action_plan",
+                    new_callable=AsyncMock,
+                    return_value=action_plan,
+                ),
+            ):
+                responses = [
+                    client.post(
+                        "/api/v1/ai/analyze-intake",
+                        data={"text": "Please review this message."},
+                    )
+                    for _ in range(11)
+                ]
+        finally:
+            limiter.reset()
+
+        assert [response.status_code for response in responses] == [200] * 10 + [429]
 
 
 # ------------------------------------------------------------------ #

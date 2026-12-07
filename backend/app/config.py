@@ -5,12 +5,12 @@ Configuration module using Pydantic Settings.
 
 from __future__ import annotations
 
-import os
+import sys
 from functools import lru_cache
 from typing import List
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from pydantic import field_validator
+from pydantic import model_validator
 
 
 class Settings(BaseSettings):
@@ -57,6 +57,30 @@ class Settings(BaseSettings):
     # Admin bootstrap
     admin_email: str = "admin@threxis.local"
     admin_password: str = "changeme"
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if not self.debug and "pytest" not in sys.modules:
+            insecure_secret_keys = {
+                "",
+                "changeme",
+                "change_me_insecure_default_key",
+                "change-this-docker-default",
+                "change-this-to-a-long-random-secret-key",
+            }
+            insecure_admin_passwords = {
+                "",
+                "changeme",
+                "change-this-admin-password",
+            }
+            if (
+                self.secret_key.strip().casefold() in insecure_secret_keys
+                or self.admin_password.strip().casefold() in insecure_admin_passwords
+            ):
+                raise ValueError(
+                    "Production requires non-default SECRET_KEY and ADMIN_PASSWORD values."
+                )
+        return self
 
     # ------------------------------------------------------------------ #
     @property

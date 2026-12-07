@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_optional_user
+from app.api.limiter import limiter
 from app.database.connection import get_db
 from app.models.scan import ScanResult
 from app.models.user import User
@@ -31,7 +32,9 @@ ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 
 
 @router.post("/analyze-intake", response_model=IntakeAnalysisResponse)
+@limiter.limit("10/minute")
 async def analyze_intake(
+    request: Request,
     text: str | None = Form(default=None),
     screenshot: UploadFile | None = File(default=None),
     db: Session = Depends(get_db),
