@@ -1,8 +1,7 @@
 """AI-assisted suspicious-message intake API."""
 
-from __future__ import annotations
-
 import logging
+from typing import Optional
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from sqlalchemy.orm import Session
@@ -35,10 +34,10 @@ ALLOWED_IMAGE_TYPES = {"image/jpeg", "image/png", "image/webp"}
 @limiter.limit("10/minute")
 async def analyze_intake(
     request: Request,
-    text: str | None = Form(default=None),
-    screenshot: UploadFile | None = File(default=None),
+    text: Optional[str] = Form(default=None),
+    screenshot: Optional[UploadFile] = File(default=None),
     db: Session = Depends(get_db),
-    current_user: User | None = Depends(get_optional_user),
+    current_user: Optional[User] = Depends(get_optional_user),
 ):
     """Analyze suspicious text and/or a screenshot, then return a grounded action plan."""
     message = text.strip() if text else ""
