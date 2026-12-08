@@ -106,5 +106,3 @@ async def _generate_structured(
     except Exception as exc:
         logger.exception("Gemini structured generation failed")
         raise GeminiServiceError("Gemini could not analyze the submitted content.") from exc
-    finally:
-        await client.aio.aclose()
