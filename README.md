@@ -1,5 +1,6 @@
 # THREXIS — Threat Intelligence Platform
 
+MORE REFINED VERISON MADE FOR PROMPTWARS*HOLLOW EVENT 
 See the threat. Understand the risk. THREXIS is a unified cybersecurity platform that detects phishing websites, malicious URLs, suspicious certificates, and web security weaknesses through four independent detection engines and collaborative community threat intelligence.
 
 ---
